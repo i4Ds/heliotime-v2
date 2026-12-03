@@ -137,7 +137,7 @@ export function MainChart(props: PositionSizeProps) {
   }, [hoverPoint, series, timeScale, wattScale]);
 
   useEvent(
-    containerRef.current,
+    containerRef,
     'wheel',
     (event) => {
       const point = localPoint(event);

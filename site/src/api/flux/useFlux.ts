@@ -1,5 +1,5 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { useDebounce } from 'use-debounce';
 import { expCeil, resCeil, resFloor } from '@/utils/math';
 import { FluxSections, selectFluxSections, splitFluxByHoles } from './data';
@@ -30,13 +30,13 @@ export function fluxQueryOptions(from: number, to: number, resolution: number) {
 }
 
 export function useFlux(from: number, to: number, resolution: number): FluxSections {
-  const lastFetch = useRef<FluxSections>([]);
-  const { data = [], isFetched } = useQuery({
+  const { data = [] } = useQuery({
     ...fluxQueryOptions(from, to, resolution),
-    placeholderData: selectFluxSections(lastFetch.current, from, to),
+    // Keep the previous series on screen, clipped to the new window, while the next fetch runs.
+    placeholderData: (previousData) =>
+      previousData === undefined ? undefined : selectFluxSections(previousData, from, to),
     enabled: !Number.isNaN(from) && !Number.isNaN(to) && resolution > 0,
   });
-  if (isFetched) lastFetch.current = data;
   return data;
 }
 

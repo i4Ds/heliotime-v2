@@ -1,44 +1,34 @@
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FlatCompat } from '@eslint/eslintrc';
-import nextPlugin from '@next/eslint-plugin-next';
 import query from '@tanstack/eslint-plugin-query';
+import nextVitals from 'eslint-config-next/core-web-vitals';
 import prettier from 'eslint-config-prettier';
-import reactPlugin from 'eslint-plugin-react';
-import reactHooks from 'eslint-plugin-react-hooks';
 import unicorn from 'eslint-plugin-unicorn';
 import tseslint from 'typescript-eslint';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const compat = new FlatCompat({
-  baseDirectory: __dirname,
-});
-
 /** @type {import('eslint').Linter.Config[]} */
 const config = [
   {
     ignores: [
       '.next/**',
+      '.vscode/**',
       'node_modules/**',
       'visx/**',
       'out/**',
-      'eslint.config.mjs',
+      '*rc.*',
+      '*.config.*',
       'next-env.d.ts',
     ],
   },
   ...tseslint.configs.recommended,
-  ...compat.extends('next/core-web-vitals'),
+  ...nextVitals,
   ...query.configs['flat/recommended'],
   unicorn.configs.recommended,
   prettier,
   {
-    plugins: {
-      '@next/next': nextPlugin,
-      react: reactPlugin,
-      'react-hooks': reactHooks,
-    },
     languageOptions: {
       parserOptions: {
         projectService: true,
