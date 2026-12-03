@@ -2,7 +2,7 @@ import { HelioviewerSource } from '@/api/helioviewer';
 import { faArrowUpRightFromSquare, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Image, { ImageLoader } from 'next/image';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import React from 'react';
 import { expFloor } from '@/utils/math';
@@ -63,11 +63,19 @@ function InternalHelioView({
     [getClosestImageUrl]
   );
 
-  // Keep the last load state while loading.
-  const lastLoadState = useRef({ name: source.name, closestImageTimestamp, isCloseEnough });
-  if (!isLoading)
-    lastLoadState.current = { name: source.name, closestImageTimestamp, isCloseEnough };
-  const state = lastLoadState.current;
+  // Keep the last settled caption while the next image is loading.
+  const nextState = { name: source.name, closestImageTimestamp, isCloseEnough };
+  const [settledState, setSettledState] = useState(nextState);
+  if (
+    !isLoading &&
+    (settledState.name !== nextState.name ||
+      settledState.closestImageTimestamp?.getTime() !==
+        nextState.closestImageTimestamp?.getTime() ||
+      settledState.isCloseEnough !== nextState.isCloseEnough)
+  ) {
+    setSettledState(nextState);
+  }
+  const state = isLoading ? settledState : nextState;
 
   return (
     <div className={`flex flex-col justify-center items-center gap-2 ${className}`}>
