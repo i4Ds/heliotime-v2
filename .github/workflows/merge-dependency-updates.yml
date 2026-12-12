@@ -1,0 +1,76 @@
+name: Merge routine dependency updates
+
+# After the update check passes, merge a Dependabot proposal when every
+# library in it moves by a patch or a minor release. A major release stays open.
+
+on:
+  workflow_run:
+    workflows: ["Keep updated"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: merge-dependency-updates
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge patch and minor updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          pr=$(gh api "repos/${REPO}/commits/${HEAD_SHA}/pulls" --jq '.[0].number')
+          if [ -z "$pr" ] || [ "$pr" = "null" ]; then
+            echo "No proposal is attached to this commit."
+            exit 0
+          fi
+
+          info=$(gh pr view "$pr" --repo "$REPO" --json state,isDraft,author,mergeable)
+          state=$(printf '%s' "$info" | jq -r '.state')
+          draft=$(printf '%s' "$info" | jq -r '.isDraft')
+          author=$(printf '%s' "$info" | jq -r '.author.login')
+          mergeable=$(printf '%s' "$info" | jq -r '.mergeable')
+          if [ "$state" != "OPEN" ] || [ "$draft" != "false" ] || [ "$author" != "app/dependabot" ]; then
+            echo "Proposal ${pr} is not an open Dependabot proposal."
+            exit 0
+          fi
+          if [ "$mergeable" = "CONFLICTING" ]; then
+            echo "Proposal ${pr} conflicts with the main branch. It stays open."
+            exit 0
+          fi
+
+          types=$(gh pr view "$pr" --repo "$REPO" --json commits --jq '.commits[].messageBody' \
+            | sed -n 's/^[[:space:]]*update-type:[[:space:]]*//p' \
+            | sort -u)
+          if [ -z "$types" ]; then
+            echo "Proposal ${pr} does not record an update type. It stays open."
+            exit 0
+          fi
+          if printf '%s\n' "$types" | grep -q 'semver-major'; then
+            echo "Proposal ${pr} includes a major release. It stays open."
+            exit 0
+          fi
+          if printf '%s\n' "$types" | grep -qvE '^version-update:semver-(patch|minor)$'; then
+            echo "Proposal ${pr} is not limited to patch and minor releases. It stays open."
+            exit 0
+          fi
+
+          echo "Merging proposal ${pr}."
+          echo "$types"
+          if ! gh pr merge "$pr" --repo "$REPO" --merge; then
+            echo "Proposal ${pr} was not merged. It stays open until a later check."
+            exit 0
+          fi
