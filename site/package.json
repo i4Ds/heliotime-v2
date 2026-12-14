@@ -44,7 +44,7 @@
     "react": "^19.3.1",
     "react-calendar": "^5.1.0",
     "react-dom": "^19.3.1",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "sonner": "^1.7.4",
     "tailwindcss-animate": "^1.0.7",
     "use-debounce": "^10.0.4"
@@ -73,7 +73,7 @@
   },
   "resolutions": {
     "postcss": "^8.5.18",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "js-yaml": "4.3.2",
     "nanoid": "3.3.20",
     "source-map-js": "1.2.2",
