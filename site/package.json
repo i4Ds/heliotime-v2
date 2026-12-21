@@ -54,7 +54,7 @@
     "@next/bundle-analyzer": "^16.5.1",
     "@next/eslint-plugin-next": "^16.5.1",
     "@tailwindcss/typography": "^0.5.16",
-    "@tanstack/eslint-plugin-query": "^5.78.0",
+    "@tanstack/eslint-plugin-query": "^5.108.8",
     "@types/mdx": "^2.0.13",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
