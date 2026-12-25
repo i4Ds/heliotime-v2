@@ -9,24 +9,27 @@ export const THEME = {
   font,
   colors: {
     bg: {
-      DEFAULT: 'hsl(0 0% 0%)',
-      0: 'hsl(0 0% 8%)',
-      1: 'hsl(0 0% 16%)',
-      2: 'hsl(0 0% 24%)',
+      DEFAULT: 'var(--color-bg)',
+      0: 'var(--color-bg-0)',
+      1: 'var(--color-bg-1)',
+      2: 'var(--color-bg-2)',
     },
     text: {
-      focus: 'hsl(0 0% 100%)',
-      DEFAULT: 'hsl(0 0% 92%)',
-      dim: 'hsl(0 0% 84%)',
+      focus: 'var(--color-text-focus)',
+      DEFAULT: 'var(--color-text)',
+      dim: 'var(--color-text-dim)',
     },
     primary: {
-      DEFAULT: '#80D4FF',
-      shade: '#51BFF6',
-      tint: '#ADE4FF',
+      DEFAULT: 'var(--color-primary)',
+      shade: 'var(--color-primary-shade)',
+      tint: 'var(--color-primary-tint)',
     },
     good: '#34c249',
     warn: '#FFA914',
     bad: '#FF1342',
+    // SWPC GOES X-ray plot: 1–8 Å red, 0.5–4 Å blue.
+    goesLong: 'var(--color-goes-long)',
+    goesShort: 'var(--color-goes-short)',
   },
   borderRadius: {
     none: '0px',

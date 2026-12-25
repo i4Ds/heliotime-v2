@@ -3,6 +3,7 @@ import { config } from '@fortawesome/fontawesome-svg-core';
 import '@fortawesome/fontawesome-svg-core/styles.css';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import './globals.css';
+import { COLOR_SCHEME_BOOTSTRAP } from './colorScheme';
 import Providers from './providers';
 import { THEME } from './theme';
 
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  colorScheme: 'dark',
+  colorScheme: 'light dark',
 };
 
 export default function RootLayout({
@@ -30,8 +31,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className={`overflow-x-hidden ${THEME.font.className}`}>
+        <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_BOOTSTRAP }} />
         <NuqsAdapter>
           <Providers>{children}</Providers>
         </NuqsAdapter>

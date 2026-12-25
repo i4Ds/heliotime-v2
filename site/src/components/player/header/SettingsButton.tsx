@@ -56,6 +56,32 @@ export default function SettingsButton({ className = '' }: SettingsButtonProps) 
             />
             <label htmlFor="linear-overview">Linear overview</label>
           </div>
+          <div className="space-y-1 pt-1">
+            <div>Colour scheme</div>
+            <div className="flex gap-2">
+              {(
+                [
+                  ['system', 'System'],
+                  ['dark', 'Dark'],
+                  ['light', 'Light'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={
+                    settings.colorScheme === value
+                      ? 'rounded-sm border border-text px-2 py-0.5'
+                      : 'rounded-sm border border-bg-2 px-2 py-0.5'
+                  }
+                  aria-pressed={settings.colorScheme === value}
+                  onClick={() => changeSettings({ colorScheme: value })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
         </PopoverContent>
       </Popover>
     </Suspense>
