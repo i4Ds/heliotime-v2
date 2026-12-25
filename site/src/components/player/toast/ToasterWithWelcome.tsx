@@ -6,16 +6,19 @@ import { useScreenSize } from '@visx/responsive';
 import React from 'react';
 import WelcomeToast from './WelcomeToast';
 import { usePlayerSettings } from '../state/settings';
+import { resolveColorScheme } from '@/app/colorScheme';
 
 interface InnerToasterProps {
   positionLeft: boolean;
   expand: boolean;
   closeButton: boolean;
+  theme: 'light' | 'dark' | 'system';
 }
 
-function InnerToaster({ positionLeft, expand, closeButton }: InnerToasterProps) {
+function InnerToaster({ positionLeft, expand, closeButton, theme }: InnerToasterProps) {
   return (
     <Toaster
+      theme={theme}
       swipeDirections={['left', 'top']}
       position={positionLeft ? 'top-left' : 'top-center'}
       expand={expand}
@@ -36,6 +39,9 @@ export default function ToasterWithWelcome() {
   // Sonner has a hardcoded 600px breakpoint.
   // See: https://github.com/emilkowalski/sonner/issues/376
   const desktopScreen = width > 600;
+  const systemDark =
+    typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const theme = resolveColorScheme(settings.colorScheme, systemDark);
   return (
     <>
       {/* Needs to be in same load chunk as toaster,
@@ -45,6 +51,7 @@ export default function ToasterWithWelcome() {
         positionLeft={positionLeft && desktopScreen}
         expand={positionOverNothing}
         closeButton={desktopScreen}
+        theme={theme}
       />
     </>
   );

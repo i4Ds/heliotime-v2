@@ -9,6 +9,7 @@ import ChartHeader from './header/ChartHeader';
 import { MainChart } from './chart/MainChart';
 import BrushChart from './chart/BrushChart';
 import { HelioPlayerSettingsProvider, usePlayerSettings } from './state/settings';
+import ColorSchemeSync from './state/ColorSchemeSync';
 import { HelioPlayerPanProvider } from './state/pan';
 import RepoLink from '../links/RepoLink';
 import FhnwLink from '../links/FhnwLink';
@@ -67,6 +68,7 @@ export default function HelioPlayer({ className = '' }: HelioPlayerProps) {
   const { parentRef, width, height } = useParentSize();
   return (
     <HelioPlayerSettingsProvider>
+      <ColorSchemeSync />
       <HelioPlayerStateProvider chartWidth={width}>
         <HelioPlayerPanProvider>
           <AboutInsert />
