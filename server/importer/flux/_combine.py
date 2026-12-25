@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from data.flux.spec.channel import FluxChannel, SATELLITE_COMBINED_ID, FrequencyBand
-from data.flux.spec.data import Flux, empty_flux, FLUX_INDEX_NAME, FLUX_VALUE_NAME
+from data.flux.spec.data import Flux, empty_flux, FLUX_INDEX_NAME, FLUX_VALUE_NAME, dedupe_flux
 from utils.range import DateTimeRange
 
 # Time range at start and end which will not be properly combined
@@ -46,6 +46,39 @@ def _bidirectional_time_delta_ns(
         append=np.int64(np.datetime64(time_range.end, 'ns'))
     )
     return delta_ns[:-1], delta_ns[1:]
+
+
+def _minute_coverage(segment_df: pd.DataFrame) -> pd.Series:
+    """
+    Count occupied minutes in each channel.
+
+    Sample counts cannot compare a 1-minute GOES channel with a 2-second
+    GOES-R channel: the slower channel would fall below the weight threshold
+    even when it covers the whole segment.
+    """
+    counts = []
+    for column in segment_df.columns:
+        index = segment_df[column].dropna().index
+        counts.append(0 if len(index) == 0 else int(index.floor('min').nunique()))
+    return pd.Series(counts, index=segment_df.columns, dtype=np.float32)
+
+
+def _interpolate_onto(merged_df: pd.DataFrame, target_index: pd.DatetimeIndex) -> pd.DataFrame:
+    """
+    Interpolate each channel from its own samples onto the target index.
+
+    The combined index can omit the slower channel's timestamps. Interpolating
+    only the rows of that combined index would then leave that channel empty.
+    """
+    columns = {}
+    for column in merged_df.columns:
+        series = merged_df[column].dropna()
+        if series.empty:
+            columns[column] = pd.Series(np.nan, index=target_index)
+            continue
+        union_index = series.index.union(target_index)
+        columns[column] = series.reindex(union_index).interpolate(method='time').reindex(target_index)
+    return pd.DataFrame(columns, index=target_index).ffill().bfill()
 
 
 def _time_weights(
@@ -99,13 +132,13 @@ def _combine_band(
     # Early return if there is nothing to combine
     if len(raw_band_channels) == 1 and len(clean_band_channels) == 1:
         return {
-            FluxChannel(SATELLITE_COMBINED_ID, band, True): band_channels[clean_band_channels[0]],
-            FluxChannel(SATELLITE_COMBINED_ID, band, False): band_channels[raw_band_channels[0]]
+            FluxChannel(SATELLITE_COMBINED_ID, band, True): dedupe_flux(band_channels[clean_band_channels[0]]),
+            FluxChannel(SATELLITE_COMBINED_ID, band, False): dedupe_flux(band_channels[raw_band_channels[0]])
         }
 
     # --- Data Merging ---
-    clean_fluxes = [band_channels[c] for c in clean_band_channels]
-    raw_fluxes = [band_channels[c] for c in raw_band_channels]
+    clean_fluxes = [dedupe_flux(band_channels[c]) for c in clean_band_channels]
+    raw_fluxes = [dedupe_flux(band_channels[c]) for c in raw_band_channels]
     clean_merged = pd.concat(clean_fluxes, axis=1)
     raw_merged = pd.concat(raw_fluxes, axis=1)
     # Unify column names for later merging
@@ -143,8 +176,11 @@ def _combine_band(
                 clean_reference_segment_df = clean_merged.loc[segment_df.index.min():segment_df.index.max()]
                 if not clean_reference_segment_df.empty:
                     reference_segment_df = clean_reference_segment_df
-            channel_counts_series = reference_segment_df.count()
-            channel_weights_np = channel_counts_series.to_numpy(dtype=np.float32) / channel_counts_series.max()
+            channel_counts_series = _minute_coverage(reference_segment_df)
+            max_count = float(channel_counts_series.max())
+            if max_count <= 0:
+                continue
+            channel_weights_np = channel_counts_series.to_numpy(dtype=np.float32) / max_count
 
             # Drop channels with insufficient data.
             # At least one channel will always have enough data,
@@ -199,8 +235,13 @@ def _combine_band(
         combined_index = weights.index[is_weight_row_valid]
         combined_index.name = FLUX_INDEX_NAME
 
-        interpolated_df = merged_df.loc[combined_index].interpolate(method='time').ffill().bfill()
+        interpolated_df = _interpolate_onto(merged_df, combined_index)
         interpolated_np = interpolated_df.to_numpy(dtype=np.float32)
+        # A zero weight times a missing sample is NaN, and that NaN would
+        # otherwise wipe the whole combined row.
+        unused_missing = np.isnan(interpolated_np) & (smoothed_weights_np == 0)
+        interpolated_np = interpolated_np.copy()
+        interpolated_np[unused_missing] = 0
 
         combined_np = np.sum(interpolated_np * smoothed_weights_np, axis=1) / np.sum(smoothed_weights_np, axis=1)
         combined_series = pd.Series(combined_np, index=combined_index, name=FLUX_VALUE_NAME)
