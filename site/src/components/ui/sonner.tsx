@@ -12,7 +12,7 @@ const OFFSET = `${THEME.spacePx(4)}px`;
 function Toaster({ ...props }: ToasterProps) {
   return (
     <Sonner
-      theme="dark"
+      theme="system"
       offset={OFFSET}
       mobileOffset={OFFSET}
       // eslint-disable-next-line react/jsx-props-no-spreading
