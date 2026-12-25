@@ -69,6 +69,19 @@ export default function SettingsButton({ className = '' }: SettingsButtonProps) 
               Cleaned flux
             </label>
           </div>
+          <div className="flex items-center space-x-2">
+            <Switch
+              id="show-short-channel"
+              checked={settings.showShortChannel}
+              onCheckedChange={(value) => changeSettings({ showShortChannel: value })}
+            />
+            <label
+              htmlFor="show-short-channel"
+              title="The GOES 0.5–4 Å channel, drawn in blue beside the 1–8 Å channel."
+            >
+              Short channel, 0.5–4 Å
+            </label>
+          </div>
         </PopoverContent>
       </Popover>
     </Suspense>

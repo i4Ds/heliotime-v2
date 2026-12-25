@@ -73,6 +73,12 @@ function shouldBrush(event: PointerEvent | React.PointerEvent): boolean {
   );
 }
 
+function nearestMeasurement(series: FluxMeasurement[], time: number): FluxMeasurement | undefined {
+  if (series.length === 0) return undefined;
+  const index = bisector<FluxMeasurement, number>((m) => m[0]).center(series, time);
+  return series[index];
+}
+
 export function MainChart(props: PositionSizeProps) {
   const { view, timestamp } = usePlayerRenderState();
   const state = usePlayerState();
@@ -91,7 +97,7 @@ export function MainChart(props: PositionSizeProps) {
     [props, wattLabelOffset, timeLabelOffset]
   );
 
-  const channel = useMemo(
+  const longChannel = useMemo(
     () => ({
       satellite: 0,
       band: 'long' as const,
@@ -99,7 +105,15 @@ export function MainChart(props: PositionSizeProps) {
     }),
     [settings.fluxClean]
   );
-  const { data, ready } = useStableDebouncedFluxState(
+  const shortChannel = useMemo(
+    () => ({
+      satellite: 0,
+      band: 'short' as const,
+      clean: settings.fluxClean,
+    }),
+    [settings.fluxClean]
+  );
+  const { data: longData, ready: longReady } = useStableDebouncedFluxState(
     view[0],
     view[1],
     width,
@@ -108,10 +122,28 @@ export function MainChart(props: PositionSizeProps) {
     200,
     1.4,
     0.5,
-    channel,
+    longChannel,
     true
   );
-  const series = useMemo(() => data.flat(), [data]);
+  const { data: shortData, ready: shortReady } = useStableDebouncedFluxState(
+    view[0],
+    view[1],
+    width,
+    'max',
+    settings.showShortChannel,
+    200,
+    1.4,
+    0.5,
+    shortChannel,
+    true
+  );
+  const longSeries = useMemo(() => longData.flat(), [longData]);
+  const shortSeries = useMemo(
+    () => (settings.showShortChannel ? shortData.flat() : []),
+    [settings.showShortChannel, shortData]
+  );
+  const series = useMemo(() => [...longSeries, ...shortSeries], [longSeries, shortSeries]);
+  const ready = longReady && (!settings.showShortChannel || shortReady);
 
   const timeScale = useMemo(
     () =>
@@ -141,19 +173,21 @@ export function MainChart(props: PositionSizeProps) {
   }, [settings.showPreview]);
   const [hoverPoint, setHoverPoint] = useState<Point | undefined>();
   const hoverMeasurement = useMemo(() => {
-    if (hoverPoint === undefined || series.length === 0) return undefined;
-    const index = bisector<FluxMeasurement, number>((m) => m[0]).center(
-      series,
-      timeScale.invert(hoverPoint.x).getTime()
-    );
-    const measurement = series[index];
+    if (hoverPoint === undefined) return undefined;
+    const time = timeScale.invert(hoverPoint.x).getTime();
+    const longMeasurement = nearestMeasurement(longSeries, time);
+    const shortMeasurement = nearestMeasurement(shortSeries, time);
+    if (longMeasurement === undefined && shortMeasurement === undefined) return undefined;
+    const anchor = longMeasurement ?? shortMeasurement!;
     return {
-      time: new Date(measurement[0]),
-      value: measurement[1],
-      x: timeScale(measurement[0]),
-      y: wattScale(measurement[1]),
+      time: new Date(anchor[0]),
+      long: longMeasurement,
+      short: shortMeasurement,
+      x: timeScale(anchor[0]),
+      longY: longMeasurement === undefined ? undefined : wattScale(longMeasurement[1]),
+      shortY: shortMeasurement === undefined ? undefined : wattScale(shortMeasurement[1]),
     };
-  }, [hoverPoint, series, timeScale, wattScale]);
+  }, [hoverPoint, longSeries, shortSeries, timeScale, wattScale]);
 
   useEvent(
     containerRef,
@@ -290,7 +324,20 @@ export function MainChart(props: PositionSizeProps) {
       />
 
       {/* Data */}
-      <FluxLine data={data} timeScale={timeScale} wattScale={wattScale} />
+      {settings.showShortChannel && (
+        <FluxLine
+          data={shortData}
+          timeScale={timeScale}
+          wattScale={wattScale}
+          stroke={THEME.colors.goesShort}
+        />
+      )}
+      <FluxLine
+        data={longData}
+        timeScale={timeScale}
+        wattScale={wattScale}
+        stroke={THEME.colors.goesLong}
+      />
       {ready && series.length === 0 && (
         <text
           x={width / 2}
@@ -301,6 +348,20 @@ export function MainChart(props: PositionSizeProps) {
           No data
         </text>
       )}
+      <g>
+        <line x1={8} y1={12} x2={28} y2={12} stroke={THEME.colors.goesLong} strokeWidth={2} />
+        <text x={32} y={16} fill={THEME.colors.goesLong} fontSize={11}>
+          1–8 Å
+        </text>
+        {settings.showShortChannel && (
+          <>
+            <line x1={78} y1={12} x2={98} y2={12} stroke={THEME.colors.goesShort} strokeWidth={2} />
+            <text x={102} y={16} fill={THEME.colors.goesShort} fontSize={11}>
+              0.5–4 Å
+            </text>
+          </>
+        )}
+      </g>
 
       {/* Border */}
       <rect width={width} height={height} fill="transparent" className="stroke-bg-2" />
@@ -311,14 +372,38 @@ export function MainChart(props: PositionSizeProps) {
       )}
       {hoverMeasurement && (
         <>
-          <Circle cx={hoverMeasurement.x} cy={hoverMeasurement.y} r={3} className="fill-text" />
+          {hoverMeasurement.longY !== undefined && (
+            <Circle
+              cx={hoverMeasurement.x}
+              cy={hoverMeasurement.longY}
+              r={3}
+              fill={THEME.colors.goesLong}
+            />
+          )}
+          {hoverMeasurement.shortY !== undefined && (
+            <Circle
+              cx={hoverMeasurement.x}
+              cy={hoverMeasurement.shortY}
+              r={3}
+              fill={THEME.colors.goesShort}
+            />
+          )}
           <TooltipInPortal
             left={hoverMeasurement.x}
-            top={hoverMeasurement.y}
+            top={hoverMeasurement.longY ?? hoverMeasurement.shortY ?? 0}
             className="text-center flex flex-col gap-1"
           >
             <b>{hoverMeasurement.time.toISOString()}</b>
-            <div>{hoverMeasurement.value.toExponential(5)} W/m²</div>
+            {hoverMeasurement.long && (
+              <div style={{ color: THEME.colors.goesLong }}>
+                1–8 Å {hoverMeasurement.long[1].toExponential(5)} W/m²
+              </div>
+            )}
+            {hoverMeasurement.short && (
+              <div style={{ color: THEME.colors.goesShort }}>
+                0.5–4 Å {hoverMeasurement.short[1].toExponential(5)} W/m²
+              </div>
+            )}
           </TooltipInPortal>
         </>
       )}
