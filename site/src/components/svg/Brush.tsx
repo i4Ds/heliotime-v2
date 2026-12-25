@@ -87,6 +87,11 @@ export interface BrushProps extends PositionSizeProps {
    */
   onBrushStart?: (isDrawingNew: boolean) => void;
   /**
+   * Class applied to the selected interval.
+   * @default 'fill-text opacity-10'
+   */
+  selectionClassName?: string;
+  /**
    * Event called when the brush view changes.
    */
   onBrush: (view: BrushView) => void;
@@ -108,6 +113,7 @@ export default function Brush({
   clickViewSize,
   pointerFilter = (event) => event.button === 0,
   onBrushStart = () => {},
+  selectionClassName = 'fill-text opacity-10',
   onBrush,
   onBrushEnd = () => {},
 }: BrushProps) {
@@ -212,7 +218,7 @@ export default function Brush({
             x={view[0]}
             width={view[1] - view[0]}
             height={height}
-            className="fill-text opacity-10 cursor-move"
+            className={`${selectionClassName} cursor-move`}
             onPointerDown={startAction(Move.BOTH)}
           />
           <BrushHandel

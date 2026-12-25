@@ -4,7 +4,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Switch } from '@/components/ui/switch';
 import { THEME } from '@/app/theme';
 import { useWindowSize } from '@/utils/window';
-import { usePlayerSettings } from '../state/settings';
+import { DEFAULT_SETTINGS, usePlayerSettings } from '../state/settings';
 import IconButton from './IconButton';
 
 interface SettingsButtonProps {
@@ -58,6 +58,45 @@ export default function SettingsButton({ className = '' }: SettingsButtonProps) 
           </div>
           <div className="flex items-center space-x-2">
             <Switch
+              id="show-max-curve"
+              checked={settings.showMaxCurve}
+              onCheckedChange={(value) => changeSettings({ showMaxCurve: value })}
+            />
+            <label
+              htmlFor="show-max-curve"
+              title="The maximum 1–8 Å flux in each time bin. This is the curve that shows flares."
+            >
+              Flare maxima in overview
+            </label>
+          </div>
+          <div className="flex items-center space-x-2">
+            <Switch
+              id="background-curve"
+              checked={settings.backgroundCurve}
+              onCheckedChange={(value) => changeSettings({ backgroundCurve: value })}
+            />
+            <label
+              htmlFor="background-curve"
+              title="The lightly smoothed minimum flux in each time bin. That minimum is the quiet GOES background between flares, and it follows the solar cycle."
+            >
+              Quiet-Sun background in overview
+            </label>
+          </div>
+          <div className="flex items-center space-x-2">
+            <Switch
+              id="show-sunspots"
+              checked={settings.showSunspots}
+              onCheckedChange={(value) => changeSettings({ showSunspots: value })}
+            />
+            <label
+              htmlFor="show-sunspots"
+              title="Overlay the SILSO monthly sunspot number and its 13-month smooth on the overview."
+            >
+              Sunspot curve in overview
+            </label>
+          </div>
+          <div className="flex items-center space-x-2">
+            <Switch
               id="flux-clean"
               checked={settings.fluxClean}
               onCheckedChange={(value) => changeSettings({ fluxClean: value })}
@@ -69,6 +108,13 @@ export default function SettingsButton({ className = '' }: SettingsButtonProps) 
               Cleaned flux
             </label>
           </div>
+          <button
+            type="button"
+            className="pt-1 text-left underline"
+            onClick={() => changeSettings({ ...DEFAULT_SETTINGS })}
+          >
+            Restore defaults
+          </button>
         </PopoverContent>
       </Popover>
     </Suspense>

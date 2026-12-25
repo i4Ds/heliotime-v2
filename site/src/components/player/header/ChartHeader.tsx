@@ -10,6 +10,7 @@ import { ViewerButton } from './ViewerButton';
 
 const DynamicJumpButton = dynamic(() => import('./JumpButton'), { ssr: false });
 const DynamicSettingsButton = dynamic(() => import('./SettingsButton'), { ssr: false });
+const DynamicOverviewLegendButton = dynamic(() => import('./OverviewLegendButton'), { ssr: false });
 const DynamicShareButton = dynamic(() => import('./ShareButton'), { ssr: false });
 const DynamicRangeButtons = dynamic(() => import('./range').then((m) => m.RangeButtons), {
   ssr: false,
@@ -54,6 +55,7 @@ export default function ChartHeader() {
             }}
             title="Share view"
           />
+          {settings.showOverview && <DynamicOverviewLegendButton className="btn-tiny" />}
           <DynamicSettingsButton className="btn-tiny" />
           <DynamicRangeDropdown className="lg:hidden hmd:md:hidden btn-tiny" />
           <DynamicJumpButton className="btn-tiny" />

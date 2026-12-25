@@ -8,10 +8,16 @@ export interface FluxLineProps {
   data: FluxSections;
   timeScale: ScaleTime<number, number>;
   wattScale: ScaleLogarithmic<number, number> | ScaleLinear<number, number>;
+  className?: string;
 }
 
 // eslint-disable-next-line prefer-arrow-callback
-export default memo(function FluxLine({ data, timeScale, wattScale }: FluxLineProps) {
+export default memo(function FluxLine({
+  data,
+  timeScale,
+  wattScale,
+  className = 'stroke-primary',
+}: FluxLineProps) {
   return data.map((section, index) => (
     <LinePath
       // Use newest timestamp of oldest section to keep the ID stable while panning.
@@ -20,7 +26,7 @@ export default memo(function FluxLine({ data, timeScale, wattScale }: FluxLinePr
       data={section}
       x={(d) => timeScale(d[0])}
       y={(d) => wattScale(d[1])}
-      className="stroke-primary"
+      className={className}
     />
   ));
 });
