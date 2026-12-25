@@ -12,7 +12,8 @@
 - **Live Mode:** Follow the latest solar activity in real time.
 - **Mobile-Friendly:** Works seamlessly on phones and touch devices.
 
-*Note:* Zoomed-out views display maximum values to help you quickly spot solar flares.
+*Note:* Zoomed-out views of the main chart display maximum values to help you quickly spot solar flares.
+The overview default shows the solar-activity curves: the quiet-Sun background, the minimum 1–8 Å flux in each time bin, lightly smoothed, together with the SILSO monthly sunspot number and its 13-month smooth. That minimum is the flux between flares, and it follows the solar cycle. When only the quiet-Sun background is shown with the sunspot curves, the three curves share the same vertical band. The flux is then placed on a square-root scale and the sunspot numbers on a linear scale; the units remain different. The flare-maximum curve, the same display as on heliotime.org, remains available as an option. The two flux curves can be switched on or off independently. The main chart and zoom remain as for the maximum view. The chosen settings are kept in the browser and in the page address. Restore defaults returns the solar-activity overview.
 
 ## Data Sources and Quality
 
@@ -37,7 +38,7 @@ removed interval.
 
 ## Helioviewer Integration
 
-The [Helioviewer](https://helioviewer.ias.u-psud.fr/) preview shows 171 Ångstrom images of the Sun, sourced from:
+The Helioviewer preview shows 171 Ångstrom images of the Sun. The site asks the IAS server first and the NASA server if IAS does not answer. If both servers fail, the sun preview is turned off. The images are sourced from:
 
 - **SDO (Solar Dynamics Observatory):** From June 2010 to now.
 - **SOHO (Solar and Heliospheric Observatory):** From January 1996 to June 2010.
