@@ -21,6 +21,7 @@ def _select_flux(
         start: datetime,
         end: datetime,
         timeout: Optional[timedelta] = None,
+        method: str = 'max',
 ) -> Awaitable[list]:
     timeout_seconds = None if timeout is None else timeout.total_seconds()
     if interval <= source.raw_resolution:
@@ -36,11 +37,14 @@ def _select_flux(
         )
     relation = source.select_relation(interval)
     # Temporary workaround until aggregated flux is fully implemented
-    max_column = 'MAX(flux)' if relation == source.table_name else 'MAX(flux_max)'
+    if method == 'min':
+        value_column = 'MIN(flux)' if relation == source.table_name else 'MIN(flux_min)'
+    else:
+        value_column = 'MAX(flux)' if relation == source.table_name else 'MAX(flux_max)'
     return connection.fetch(
         f'''
                 WITH downscale AS(
-                    SELECT time_bucket($1, time) AS bucket, {max_column} AS flux
+                    SELECT time_bucket($1, time) AS bucket, {value_column} AS flux
                     FROM {relation}
                     WHERE satellite = $2 AND band = $3 AND is_clean = $4 AND $5 <= time AND time < $6
                     GROUP BY bucket
@@ -62,11 +66,12 @@ async def fetch_flux(
         start: datetime,
         end: datetime,
         timeout: Optional[timedelta] = None,
+        method: str = 'max',
 ) -> Flux:
     records = await _select_flux(
         connection,
         lambda column: column,
-        source, channel, interval, start, end, timeout
+        source, channel, interval, start, end, timeout, method
     )
     return empty_flux() if len(records) == 0 else pd.DataFrame(
         records,
@@ -82,11 +87,12 @@ async def fetch_raw_flux(
         start: datetime,
         end: datetime,
         timeout: Optional[timedelta] = None,
+        method: str = 'max',
 ) -> RawFlux:
     records = await _select_flux(
         connection,
         lambda column: f'(EXTRACT(EPOCH FROM {column}) * 1000)::BIGINT',
-        source, channel, interval, start, end, timeout
+        source, channel, interval, start, end, timeout, method
     )
     return cast(RawFlux, map(tuple, records))
 

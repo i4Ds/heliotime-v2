@@ -7,6 +7,7 @@ export interface HelioPlayerSettings {
   readonly showPreview: boolean;
   readonly showOverview: boolean;
   readonly linearOverview: boolean;
+  readonly fluxClean: boolean;
 }
 
 // Hardcoded settings
@@ -20,6 +21,7 @@ const DEFAULT_SETTINGS: HelioPlayerSettings = {
   showPreview: true,
   showOverview: true,
   linearOverview: false,
+  fluxClean: true,
 };
 
 export type HelioPlayerSettingsChanger = (change: Partial<HelioPlayerSettings>) => void;
@@ -40,6 +42,7 @@ const SEARCH_PARAMS = {
   showPreview: parseAsBoolean.withDefault(DEFAULT_SETTINGS.showPreview),
   showOverview: parseAsBoolean.withDefault(DEFAULT_SETTINGS.showOverview),
   linearOverview: parseAsBoolean.withDefault(DEFAULT_SETTINGS.linearOverview),
+  fluxClean: parseAsBoolean.withDefault(DEFAULT_SETTINGS.fluxClean),
 } as const;
 
 function isChangeRedundant(settings: HelioPlayerSettings, change: Partial<HelioPlayerSettings>) {

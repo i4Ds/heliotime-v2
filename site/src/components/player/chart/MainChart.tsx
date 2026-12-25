@@ -12,7 +12,7 @@ import { PointerStack } from '@/utils/pointer';
 import { useWindowEvent } from '@/utils/window';
 import { THEME, toPx } from '@/app/theme';
 import { TextProps } from '@visx/text';
-import { useStableDebouncedFlux } from '@/api/flux/useFlux';
+import { useStableDebouncedFluxState } from '@/api/flux/useFlux';
 import Brush, { BrushView } from '@/components/svg/Brush';
 import { applyMargin, PositionSizeProps } from '@/components/svg/base';
 import { TextRect } from '@/components/svg/TextRect';
@@ -91,7 +91,26 @@ export function MainChart(props: PositionSizeProps) {
     [props, wattLabelOffset, timeLabelOffset]
   );
 
-  const data = useStableDebouncedFlux(view[0], view[1], width);
+  const channel = useMemo(
+    () => ({
+      satellite: 0,
+      band: 'long' as const,
+      clean: settings.fluxClean,
+    }),
+    [settings.fluxClean]
+  );
+  const { data, ready } = useStableDebouncedFluxState(
+    view[0],
+    view[1],
+    width,
+    'max',
+    true,
+    200,
+    1.4,
+    0.5,
+    channel,
+    true
+  );
   const series = useMemo(() => data.flat(), [data]);
 
   const timeScale = useMemo(
@@ -272,6 +291,16 @@ export function MainChart(props: PositionSizeProps) {
 
       {/* Data */}
       <FluxLine data={data} timeScale={timeScale} wattScale={wattScale} />
+      {ready && series.length === 0 && (
+        <text
+          x={width / 2}
+          y={height / 2}
+          textAnchor="middle"
+          fill={THEME.colors.text.DEFAULT}
+        >
+          No data
+        </text>
+      )}
 
       {/* Border */}
       <rect width={width} height={height} fill="transparent" className="stroke-bg-2" />

@@ -65,26 +65,44 @@ class FluxFetcher:
             self.start = start
             self.end = end
 
+    async def _source_ranges(
+            self, channel: FluxChannel
+    ) -> dict[FluxSource, tuple[datetime, datetime]]:
+        if channel == self.channel:
+            return self._ranges
+        ranges = {}
+        async with self._pool.acquire() as connection:
+            for source in self._SOURCES:
+                timestamp_range = await fetch_flux_timestamp_range(connection, source, channel)
+                if timestamp_range is not None:
+                    ranges[source] = timestamp_range
+        return ranges
+
     def _fetch_sections(
             self,
             fetch_function: type[fetch_flux] | type[fetch_raw_flux],
             start: datetime, end: datetime,
-            interval: timedelta, timeout: Optional[timedelta] = None
+            interval: timedelta, timeout: Optional[timedelta] = None,
+            method: str = 'max',
+            channel: Optional[FluxChannel] = None,
+            ranges: Optional[dict[FluxSource, tuple[datetime, datetime]]] = None,
     ) -> Future[list]:
+        channel = self.channel if channel is None else channel
+        ranges = self._ranges if ranges is None else ranges
         section_start = start
         sections = deque()
         for source in self._SOURCES:
-            source_range = self._ranges.get(source)
+            source_range = ranges.get(source)
             if source_range is None or source_range[1] < section_start:
                 continue
             if end < source_range[0]:
                 break
             section_end = min(source_range[1], end)
             sections.append(fetch_function(
-                self._pool, source, self.channel, interval,
-                section_start, section_end, timeout
+                self._pool, source, channel, interval,
+                section_start, section_end, timeout, method
             ))
-            if end <= source_range[1]:
+            if end <= section_end:
                 break
             section_start = section_end
         return asyncio.gather(*sections)
@@ -92,9 +110,15 @@ class FluxFetcher:
     async def fetch(
             self,
             start: datetime, end: datetime,
-            interval: timedelta, timeout: Optional[timedelta] = None
+            interval: timedelta, timeout: Optional[timedelta] = None,
+            method: str = 'max',
+            channel: Optional[FluxChannel] = None,
     ) -> Flux:
-        sections = await self._fetch_sections(fetch_flux, start, end, interval, timeout)
+        channel = self.channel if channel is None else channel
+        sections = await self._fetch_sections(
+            fetch_flux, start, end, interval, timeout, method, channel,
+            await self._source_ranges(channel)
+        )
         return (
             empty_flux()
             if len(sections) == 0 else
@@ -104,9 +128,15 @@ class FluxFetcher:
     async def fetch_raw(
             self,
             start: datetime, end: datetime,
-            interval: timedelta, timeout: Optional[timedelta] = None
+            interval: timedelta, timeout: Optional[timedelta] = None,
+            method: str = 'max',
+            channel: Optional[FluxChannel] = None,
     ) -> RawFlux:
-        sections = await self._fetch_sections(fetch_raw_flux, start, end, interval, timeout)
+        channel = self.channel if channel is None else channel
+        sections = await self._fetch_sections(
+            fetch_raw_flux, start, end, interval, timeout, method, channel,
+            await self._source_ranges(channel)
+        )
         return itertools.chain.from_iterable(sections)
 
     def cancel(self):

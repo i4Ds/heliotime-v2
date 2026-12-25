@@ -31,8 +31,9 @@ Heliotime uses reliable data from official NOAA archives and live feeds:
 
 This may introduce slight but visually negligible deviations from the original data, especially in older data. If you're
 curious about the process, check the
-[source code](https://github.com/i4Ds/heliotime-v2/blob/main/server/importer/_clean.py). Viewing
-raw, unprocessed data isn't currently supported.
+[source code](https://github.com/i4Ds/heliotime-v2/blob/main/server/importer/_clean.py). The
+settings panel can show the raw measurements, so a blank interval can be distinguished from a
+removed interval.
 
 ## Helioviewer Integration
 
