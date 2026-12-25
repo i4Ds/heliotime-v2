@@ -1,20 +1,14 @@
 import { NumberRange } from '@/utils/range';
+import {
+  DEFAULT_FLUX_CHANNEL,
+  type FluxChannelSelection,
+  type FluxMethod,
+} from './channel';
 import { FluxSeries } from './data';
+import { fluxFetchPrefersLocal } from './preferLocal';
 
-export type FluxMethod = 'max' | 'min';
-export type FluxBand = 'long' | 'short';
-
-export interface FluxChannelSelection {
-  satellite: number;
-  band: FluxBand;
-  clean: boolean;
-}
-
-export const DEFAULT_FLUX_CHANNEL: FluxChannelSelection = {
-  satellite: 0,
-  band: 'long',
-  clean: true,
-};
+export type { FluxBand, FluxChannelSelection, FluxMethod } from './channel';
+export { DEFAULT_FLUX_CHANNEL } from './channel';
 
 const LOCAL_API = process.env.NEXT_PUBLIC_API_URL ?? '';
 const ONLINE_API = '/api/online';
@@ -71,14 +65,7 @@ export async function fetchFluxSeries(
   });
   if (from) params.set('start', new Date(Math.floor(from)).toISOString());
   if (to) params.set('end', new Date(Math.ceil(to)).toISOString());
-  // Production currently ignores band and returns the long channel. The short
-  // channel must therefore come from an API that stores both bands.
-  const useLocal =
-    preferLocal ||
-    method === 'min' ||
-    channel.satellite !== 0 ||
-    !channel.clean ||
-    channel.band === 'short';
+  const useLocal = fluxFetchPrefersLocal(method, channel, preferLocal);
   const base = useLocal ? LOCAL_API : await apiBaseForOriginal();
   const response = await fetch(`${base}/flux?${params}`, { signal });
   if (!response.ok) throw new Error(`Fetch failed: ${response}`);

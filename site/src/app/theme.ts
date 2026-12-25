@@ -27,6 +27,9 @@ export const THEME = {
     good: '#34c249',
     warn: '#FFA914',
     bad: '#FF1342',
+    // SWPC GOES X-ray plot: 1–8 Å red, 0.5–4 Å blue.
+    goesLong: '#FF0000',
+    goesShort: '#001DFF',
   },
   borderRadius: {
     none: '0px',
