@@ -1052,10 +1052,10 @@
   dependencies:
     postcss-selector-parser "6.0.10"
 
-"@tanstack/eslint-plugin-query@^5.108.8":
-  version "5.108.8"
-  resolved "https://registry.yarnpkg.com/@tanstack/eslint-plugin-query/-/eslint-plugin-query-5.108.8.tgz#0896854256a74d7af1aa78c1df50f716035d3452"
-  integrity sha512-CgCH1WRuE/BuIJY8rs4i0t/heNtCPJTsT6aqPZLFIuzG3zN94E1t06ajgbXlnP8o5A5cV8Q4T69X1Z4ZFJxUHA==
+"@tanstack/eslint-plugin-query@^5.108.9":
+  version "5.108.9"
+  resolved "https://registry.yarnpkg.com/@tanstack/eslint-plugin-query/-/eslint-plugin-query-5.108.9.tgz#977ada1d02b6d143b070840a72e9338fb6939cb7"
+  integrity sha512-rrujhkb+jY5GO1ugGNXBvLokbSQLu9nswvz9bJFmNsseu2ii7fTSDL/tHwPuHZKP4B3567vqomLRo1WjVSYb+Q==
   dependencies:
     "@typescript-eslint/utils" "^8.71.0"
 
