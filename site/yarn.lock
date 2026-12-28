@@ -5788,10 +5788,10 @@ use-callback-ref@^1.3.3:
   dependencies:
     tslib "^2.0.0"
 
-use-debounce@^10.0.4:
-  version "10.1.1"
-  resolved "https://registry.yarnpkg.com/use-debounce/-/use-debounce-10.1.1.tgz#b08b596b60a55fd4c18b44b37fdc02f058baf30a"
-  integrity sha512-kvds8BHR2k28cFsxW8k3nc/tRga2rs1RHYCqmmGqb90MEeE++oALwzh2COiuBLO1/QXiOuShXoSN2ZpWnMmvuQ==
+use-debounce@^10.1.3:
+  version "10.1.3"
+  resolved "https://registry.yarnpkg.com/use-debounce/-/use-debounce-10.1.3.tgz#205015940fd72f2d94cc0f403e7d62287e6b6ffd"
+  integrity sha512-lhvCO7O8m4vNztfFBL7I3Ox7XEXRgJ14md7Li6lHE3kWVEjLU2afCBD/uDCABJxxLDiAGcKWWHsKT+nV0IrBWg==
 
 use-sidecar@^1.1.3:
   version "1.1.3"
