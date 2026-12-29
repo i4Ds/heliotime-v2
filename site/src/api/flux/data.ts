@@ -1,14 +1,14 @@
-import { splitByDelta } from '@/utils/array';
+import { splitByDelta } from '../../utils/array';
 
 export type FluxMeasurement = [timestamp: number, watts: number];
 export type FluxSeries = FluxMeasurement[];
 export type FluxSections = FluxSeries[];
 
 export function selectFlux(series: FluxSeries, start?: number, end?: number): FluxSeries {
-  const firstInclusive = start && series.findIndex(([timestamp]) => start < timestamp);
-  const lastExclusive = end && series.findLastIndex(([timestamp]) => timestamp < end) + 1;
-  if (firstInclusive === -1 || lastExclusive === -1) return [];
-  return series.slice(firstInclusive, lastExclusive);
+  return series.filter(
+    ([timestamp]) =>
+      (start === undefined || timestamp >= start) && (end === undefined || timestamp < end)
+  );
 }
 
 export function selectFluxSections(
@@ -16,16 +16,9 @@ export function selectFluxSections(
   start?: number,
   end?: number
 ): FluxSections {
-  const firstInclusive =
-    start && sections.findIndex((section) => section.length > 0 && start < section.at(-1)![0]);
-  const lastExclusive =
-    end && sections.findLastIndex((section) => section.length > 0 && section[0][0] < end) + 1;
-  if (firstInclusive === -1 || lastExclusive === -1) return [];
-  const filteredSections = sections.slice(firstInclusive, lastExclusive);
-  return filteredSections.map((section, index) =>
-    // Only first and last section needs to be clipped
-    index !== 0 && index !== filteredSections.length - 1 ? section : selectFlux(section, start, end)
-  );
+  return sections
+    .map((section) => selectFlux(section, start, end))
+    .filter((section) => section.length > 0);
 }
 
 const MAX_INTERVALS_SKIPPED = 3;
@@ -34,4 +27,24 @@ const MIN_ALLOWED_DELTA_MS = 60 * 1000;
 export function splitFluxByHoles(series: FluxSeries, intervalMs: number): FluxSections {
   const maxDelta = Math.max(MIN_ALLOWED_DELTA_MS, MAX_INTERVALS_SKIPPED * intervalMs);
   return splitByDelta(series, (d) => d[0], maxDelta);
+}
+
+/**
+ * Centered geometric mean over a few neighbouring samples.
+ * The window is counted in samples, so zooming in shortens it with the bins.
+ * The mean stays inside one continuous section, so a gap is not bridged.
+ */
+export function smoothFluxSections(sections: FluxSections, radius = 3): FluxSections {
+  return sections.map((section) => {
+    if (section.length === 0) return section;
+    return section.map(([time], index) => {
+      const start = Math.max(0, index - radius);
+      const end = Math.min(section.length, index + radius + 1);
+      let logSum = 0;
+      for (let sample = start; sample < end; sample += 1) {
+        logSum += Math.log(section[sample][1]);
+      }
+      return [time, Math.exp(logSum / (end - start))];
+    });
+  });
 }

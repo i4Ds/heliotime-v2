@@ -31,6 +31,33 @@ def empty_flux() -> Flux:
     )
 
 
+def dedupe_flux(flux: Flux) -> Flux:
+    """
+    Keep the first sample at each timestamp and restore time order.
+    """
+    if flux.empty or not flux.index.duplicated().any():
+        return flux if flux.index.is_monotonic_increasing else flux.sort_index()
+    return flux[~flux.index.duplicated(keep='first')].sort_index()
+
+
+def clip_flux(flux: Flux, start, end) -> Flux:
+    """
+    Return samples in the half-open interval [start, end).
+    """
+    if flux.empty:
+        return flux
+    return flux[(flux.index >= start) & (flux.index < end)]
+
+
+def finite_flux(flux: Flux) -> Flux:
+    """
+    Drop missing samples. Combine can emit NaN rows that are not stored.
+    """
+    if flux.empty:
+        return flux
+    return flux[np.isfinite(flux.to_numpy())]
+
+
 def empty_aggregated_flux() -> AggregatedFlux:
     """
     Creates an empty aggregated flux dataframe with the correct column names and types.

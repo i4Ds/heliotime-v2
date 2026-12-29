@@ -56,6 +56,19 @@ export default function SettingsButton({ className = '' }: SettingsButtonProps) 
             />
             <label htmlFor="linear-overview">Linear overview</label>
           </div>
+          <div className="flex items-center space-x-2">
+            <Switch
+              id="flux-clean"
+              checked={settings.fluxClean}
+              onCheckedChange={(value) => changeSettings({ fluxClean: value })}
+            />
+            <label
+              htmlFor="flux-clean"
+              title="Cleaned flux is the default. Turn this off to plot the raw measurements."
+            >
+              Cleaned flux
+            </label>
+          </div>
         </PopoverContent>
       </Popover>
     </Suspense>

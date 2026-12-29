@@ -9,7 +9,7 @@ import pandas as pd
 
 from data.flux.access import fetch_flux, fetch_available_channels
 from data.flux.spec.channel import FluxChannel, SATELLITE_COMBINED_ID
-from data.flux.spec.data import Flux, empty_flux
+from data.flux.spec.data import Flux, clip_flux, dedupe_flux, empty_flux, finite_flux
 from data.flux.spec.source import FluxSource
 from utils.asyncio import run_in_executor
 from utils.range import DateTimeRange
@@ -42,8 +42,8 @@ async def _extend_flux(
     if len(sections) == 0:
         return empty_flux()
     if len(sections) == 1:
-        return sections[0]
-    return pd.concat(sections)
+        return dedupe_flux(sections[0])
+    return dedupe_flux(pd.concat(sections))
 
 
 async def _clean(
@@ -62,8 +62,8 @@ async def _clean(
     fetch_range = reclean_range.extend(CLEAN_BORDER_SIZE)
     flux_all = await _extend_flux(pool, source, channel, flux, time_range, fetch_range)
     flux_clean = await run_in_executor(executor, clean_flux, flux_all, fetch_range)
-    # Clean and throw away the bordering data
-    return flux_clean[reclean_range.start:reclean_range.end], reclean_range
+    # Clean and throw away the bordering data. The end is exclusive.
+    return clip_flux(flux_clean, reclean_range.start, reclean_range.end), reclean_range
 
 
 async def _combine(
@@ -100,10 +100,29 @@ async def _combine(
 
     # Combine the channels
     combined_channels = combine_flux_channels(input_channels, fetch_range, executor)
-    return {
-        channel: (combined_channels[channel][recombine_range.start:recombine_range.end], recombine_range)
+    combined = {
+        channel: (
+            finite_flux(clip_flux(combined_channels[channel], recombine_range.start, recombine_range.end)),
+            recombine_range
+        )
         for channel in combined_channels
     }
+    satellite_clean_has_data = any(
+        len(finite_flux(clip_flux(flux, recombine_range.start, recombine_range.end))) > 0
+        for channel, flux in input_channels.items()
+        if channel.satellite != SATELLITE_COMBINED_ID and channel.is_clean
+    )
+    combined_clean_has_data = any(
+        len(flux) > 0
+        for channel, (flux, _) in combined.items()
+        if channel.is_clean
+    )
+    if satellite_clean_has_data and not combined_clean_has_data:
+        raise RuntimeError(
+            'Combined channel is empty while satellite channels still have cleaned data '
+            f'for {recombine_range}'
+        )
+    return combined
 
 
 async def prepare_flux_channels(

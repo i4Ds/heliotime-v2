@@ -5,18 +5,21 @@ import multiprocessing.pool
 import os
 import re
 import socket
+import tempfile
+import urllib.request
 import warnings
 from collections import deque
+from collections.abc import Sequence
 from concurrent.futures.thread import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import timedelta, datetime, timezone, time, date
 from logging import Logger
 from multiprocessing.managers import SyncManager
+from pathlib import Path
 
 import asyncpg
 import pandas as pd
 from astropy.table import vstack
-from parfive import Results
 from sunpy.net import Fido, attrs
 from sunpy.net.base_client import QueryResponseRow
 from sunpy.net.dataretriever import QueryResponse
@@ -38,7 +41,10 @@ from ._prepare import prepare_flux_channels
 _logger = logging.getLogger('importer.archive')
 
 _MAX_DOWNLOAD_TRIES = 5
+_MAX_SEARCH_TRIES = 5
 _DOWNLOAD_BACKOFF = timedelta(seconds=30)
+# NOAA times out when a month of files is fetched at once.
+_MAX_DOWNLOAD_CONNECTIONS = 4
 _BATCH_SIZE_DAYS = 30
 # The task's main bottleneck is the database import, so more workers will just be waiting.
 _WORKER_COUNT = 2
@@ -240,13 +246,25 @@ def _combine_results(tables: list[QueryResponse]) -> QueryResponse:
 
 async def _search(time_range: DateTimeRange) -> dict[int, UnifiedResponse]:
     noaa_error = None
-    try:
-        with _socket_timeout(_NOAA_TIMEOUT_SECONDS):
-            noaa = _search_noaa_science(time_range)
-    except Exception as exc:
-        noaa = None
-        noaa_error = exc
-        _logger.warning(f'NOAA science search failed for {time_range}: {exc}')
+    noaa = None
+    for i_try in range(_MAX_SEARCH_TRIES):
+        try:
+            with _socket_timeout(_NOAA_TIMEOUT_SECONDS):
+                noaa = _search_noaa_science(time_range)
+            noaa_error = None
+            break
+        except Exception as exc:
+            noaa = None
+            noaa_error = exc
+            if i_try < _MAX_SEARCH_TRIES - 1:
+                wait = _DOWNLOAD_BACKOFF * (i_try + 1)
+                _logger.warning(
+                    f'NOAA science search failed for {time_range} '
+                    f'(try {i_try + 1}): {exc}. Retrying in {wait}.'
+                )
+                await asyncio.sleep(wait.total_seconds())
+            else:
+                _logger.warning(f'NOAA science search failed for {time_range}: {exc}')
 
     # umbra.nascom.nasa.gov never answers. Don't wait on it when NOAA already
     # has this batch; that hung listing is what froze the importer at 1997-07-06.
@@ -281,33 +299,82 @@ async def _search(time_range: DateTimeRange) -> dict[int, UnifiedResponse]:
     }
 
 
-async def _download_results(executor: ThreadPoolExecutor, logger: Logger, results: UnifiedResponse) -> Results:
+def _result_urls(results: UnifiedResponse) -> list[str]:
+    urls: list[str] = []
+    seen: set[str] = set()
+    blocks = [results] if getattr(results, 'colnames', None) is not None else results
+    for block in blocks:
+        colnames = getattr(block, 'colnames', ())
+        key = 'url' if 'url' in colnames else 'URL' if 'URL' in colnames else None
+        if key is None:
+            continue
+        for url in block[key]:
+            text = str(url)
+            if text not in seen:
+                seen.add(text)
+                urls.append(text)
+    if len(results) > 0 and len(urls) == 0:
+        raise RuntimeError(f'Archive search returned {len(results)} rows without URLs')
+    return urls
+
+
+def _download_url(url: str) -> str:
+    destination_dir = Path(tempfile.gettempdir()) / 'heliotime-archive'
+    destination_dir.mkdir(parents=True, exist_ok=True)
+    destination = destination_dir / url.rsplit('/', 1)[-1]
+    request = urllib.request.Request(url, headers={'User-Agent': 'heliotime-v2'})
+    with urllib.request.urlopen(request, timeout=_NOAA_TIMEOUT_SECONDS) as response:
+        payload = response.read()
+    if len(payload) == 0:
+        raise RuntimeError(f'Empty download from {url}')
+    destination.write_bytes(payload)
+    return str(destination)
+
+
+def _download_urls(urls: Sequence[str]) -> tuple[list[str], list[tuple[str, Exception]]]:
+    files: list[str] = []
+    errors: list[tuple[str, Exception]] = []
+    with ThreadPoolExecutor(max_workers=_MAX_DOWNLOAD_CONNECTIONS) as pool:
+        futures = {pool.submit(_download_url, url): url for url in urls}
+        for future, url in futures.items():
+            try:
+                files.append(future.result())
+            except Exception as exc:
+                errors.append((url, exc))
+    return files, errors
+
+
+async def _download_results(
+        executor: ThreadPoolExecutor, logger: Logger, results: UnifiedResponse
+) -> list[str]:
+    pending = _result_urls(results)
+    downloaded: dict[str, str] = {}
+    last_errors: list[tuple[str, Exception]] = []
     for i_try in range(_MAX_DOWNLOAD_TRIES):
-        files = await run_in_executor(executor, lambda: Fido.fetch(
-            results,
-            # Download everything at once (max days in a month).
-            max_conn=31,
-            progress=False,
-            # The files are deleted after import so leftover files
-            # are probably corrupt from a previous crash.
-            overwrite=True
-        ))
-        if len(files.errors) == 0:
-            break
+        files, errors = await run_in_executor(executor, _download_urls, pending)
+        for path in files:
+            downloaded[Path(path).name] = path
+        if len(errors) == 0:
+            return [downloaded[url.rsplit('/', 1)[-1]] for url in _result_urls(results)]
+        last_errors = errors
+        pending = [url for url, _ in errors]
         if i_try < _MAX_DOWNLOAD_TRIES - 1:
-            # Errors probably because of rate limits. Back off
             wait = _DOWNLOAD_BACKOFF * (i_try + 1)
             logger.warning(
-                f'Download of {len(files.errors)} files failed (of {len(results)}, try {i_try + 1}). '
-                f'Retrying in {wait}. Errors: {files.errors}'
+                f'Download of {len(errors)} files failed (try {i_try + 1}). '
+                f'Retrying in {wait}. Errors: {errors}'
             )
             await asyncio.sleep(wait.total_seconds())
         else:
             logger.error(
-                f'Download of {len(files.errors)} files failed. '
+                f'Download of {len(errors)} files failed. '
                 f'Giving up after {_MAX_DOWNLOAD_TRIES} tries'
             )
-    return files  # noqa
+            raise RuntimeError(
+                f'Download of {len(errors)} archive files failed after '
+                f'{_MAX_DOWNLOAD_TRIES} tries: {last_errors[:3]}'
+            )
+    raise RuntimeError('Archive download ended without a result')
 
 
 def _from_timeseries(df: pd.DataFrame, band: FrequencyBand) -> Flux:
@@ -331,7 +398,7 @@ def _from_timeseries(df: pd.DataFrame, band: FrequencyBand) -> Flux:
         .rename(FLUX_VALUE_NAME).dropna()
 
 
-def _load_channels(logger: Logger, satellite: int, time_range: DateTimeRange, files: Results) \
+def _load_channels(logger: Logger, satellite: int, time_range: DateTimeRange, files: Sequence[str]) \
         -> dict[FluxChannel, Flux]:
     try:
         timeseries = TimeSeries(files, concatenate=True).to_dataframe()
@@ -339,18 +406,18 @@ def _load_channels(logger: Logger, satellite: int, time_range: DateTimeRange, fi
         logger.error(
             f'Failed to load all files from satellite {satellite} for {time_range}. Retrying individually: {e}')
         sections = deque()
+        failed = []
         for file in files:
             try:
                 sections.append(TimeSeries(file).to_dataframe())
             except Exception as e2:
+                failed.append(file)
                 logger.error(f'Failed to load file {file} for satellite {satellite} for {time_range}: {e2}')
-        if len(sections) == 0:
-            logger.warning(f'No files could be loaded from satellite {satellite} for {time_range}. Skipping import.')
-            return {}
-        if len(sections) != len(files):
-            logger.warning(
-                f'Failed to load {len(files) - len(sections)}/{len(files)} files '
-                f'from satellite {satellite} for {time_range}. Skipping files and continuing import.')
+        if len(failed) > 0:
+            raise RuntimeError(
+                f'Failed to load {len(failed)}/{len(files)} files '
+                f'from satellite {satellite} for {time_range}'
+            )
         timeseries = pd.concat(sections)
 
     channels: dict[FluxChannel, Flux] = {}
@@ -515,7 +582,7 @@ class ArchiveImporter(Importer):
         super().__init__(FluxSource.ARCHIVE, connection)
         self._db_pool_factory = db_pool_factory
 
-    async def _import_from(self, start: datetime) -> timedelta:
+    async def _import_from(self, start: datetime, end: datetime | None = None) -> timedelta:
         """
         Import from the archive as efficiently as possible.
         """
@@ -528,8 +595,9 @@ class ArchiveImporter(Importer):
         manager = SyncManager()
         manager.start()
         try:
-            now = datetime.now(timezone.utc)
-            days = pd.date_range(start.date(), date.today(), freq='D')
+            now = datetime.now(timezone.utc) if end is None else end
+            last_day = now.date() if end is None else (end - timedelta(milliseconds=1)).date()
+            days = pd.date_range(start.date(), last_day, freq='D')
 
             # Create events for the first batch
             search_event = manager.Event()
@@ -585,13 +653,25 @@ class ArchiveImporter(Importer):
             pool.close()
             pool.join()
             manager.shutdown()
-        return timedelta(hours=1)
+        return timedelta(hours=1) if end is None else timedelta(0)
 
 
 async def start_archive_import():
     async with create_db_pool() as connection:
         importer = ArchiveImporter(connection, create_db_pool)
         await importer.start_import()
+
+
+async def start_archive_backfill(start: datetime, end: datetime):
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=timezone.utc)
+    if end.tzinfo is None:
+        end = end.replace(tzinfo=timezone.utc)
+    async with create_db_pool() as connection:
+        importer = ArchiveImporter(connection, create_db_pool)
+        importer._logger.info(f'Start backfill from {start} to {end}')
+        await importer._import_from(start, end)
+        importer._logger.info(f'Finished backfill from {start} to {end}')
 
 
 class ArchiveImporterProcess(ImporterProcess):
