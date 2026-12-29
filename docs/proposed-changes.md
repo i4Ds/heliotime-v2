@@ -74,9 +74,9 @@ This document lists the changes @tschai-yim (the initial maintainer of this repo
 
 ### 11. Light Mode
 
-- **Current State:** The application only supports dark mode.
-- **Problem:** The absence of a light mode is an accessibility issue.
-- **Proposed Solution:** Add a light mode option.
+- **Current State:** The application follows the browser or operating-system colour scheme. Dark remains the default when the system does not request light.
+- **Problem:** The absence of a light mode was an accessibility issue.
+- **Proposed Solution:** Add a light mode option. Implemented by `prefers-color-scheme`.
 
 ### 12. Intuitive History Recording
 

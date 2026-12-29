@@ -2,6 +2,66 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light dark;
+  --color-bg: hsl(0 0% 0%);
+  --color-bg-0: hsl(0 0% 8%);
+  --color-bg-1: hsl(0 0% 16%);
+  --color-bg-2: hsl(0 0% 24%);
+  --color-text-focus: hsl(0 0% 100%);
+  --color-text: hsl(0 0% 92%);
+  --color-text-dim: hsl(0 0% 84%);
+  --color-primary: #80d4ff;
+  --color-primary-shade: #51bff6;
+  --color-primary-tint: #ade4ff;
+  --color-goes-long: #ff0000;
+  --color-goes-short: #001dff;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    color-scheme: light;
+    --color-bg: hsl(0 0% 100%);
+    --color-bg-0: hsl(0 0% 96%);
+    --color-bg-1: hsl(0 0% 90%);
+    --color-bg-2: hsl(0 0% 78%);
+    --color-text-focus: hsl(0 0% 0%);
+    --color-text: hsl(0 0% 12%);
+    --color-text-dim: hsl(0 0% 28%);
+    --color-primary: #0077b6;
+    --color-primary-shade: #005f8f;
+    --color-primary-tint: #0096c7;
+  }
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-bg: hsl(0 0% 100%);
+  --color-bg-0: hsl(0 0% 96%);
+  --color-bg-1: hsl(0 0% 90%);
+  --color-bg-2: hsl(0 0% 78%);
+  --color-text-focus: hsl(0 0% 0%);
+  --color-text: hsl(0 0% 12%);
+  --color-text-dim: hsl(0 0% 28%);
+  --color-primary: #0077b6;
+  --color-primary-shade: #005f8f;
+  --color-primary-tint: #0096c7;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: hsl(0 0% 0%);
+  --color-bg-0: hsl(0 0% 8%);
+  --color-bg-1: hsl(0 0% 16%);
+  --color-bg-2: hsl(0 0% 24%);
+  --color-text-focus: hsl(0 0% 100%);
+  --color-text: hsl(0 0% 92%);
+  --color-text-dim: hsl(0 0% 84%);
+  --color-primary: #80d4ff;
+  --color-primary-shade: #51bff6;
+  --color-primary-tint: #ade4ff;
+}
+
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;

@@ -1,5 +1,11 @@
-import { parseAsBoolean, useQueryStates } from 'nuqs';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { parseAsBoolean, parseAsStringEnum, useQueryStates } from 'nuqs';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  COLOR_SCHEMES,
+  DEFAULT_COLOR_SCHEME,
+  readStoredColorScheme,
+  type ColorScheme,
+} from '@/app/colorScheme';
 
 export interface HelioPlayerSettings {
   readonly isFollowing: boolean;
@@ -7,6 +13,7 @@ export interface HelioPlayerSettings {
   readonly showPreview: boolean;
   readonly showOverview: boolean;
   readonly linearOverview: boolean;
+  readonly colorScheme: ColorScheme;
 }
 
 // Hardcoded settings
@@ -20,6 +27,7 @@ const DEFAULT_SETTINGS: HelioPlayerSettings = {
   showPreview: true,
   showOverview: true,
   linearOverview: false,
+  colorScheme: DEFAULT_COLOR_SCHEME,
 };
 
 export type HelioPlayerSettingsChanger = (change: Partial<HelioPlayerSettings>) => void;
@@ -40,6 +48,7 @@ const SEARCH_PARAMS = {
   showPreview: parseAsBoolean.withDefault(DEFAULT_SETTINGS.showPreview),
   showOverview: parseAsBoolean.withDefault(DEFAULT_SETTINGS.showOverview),
   linearOverview: parseAsBoolean.withDefault(DEFAULT_SETTINGS.linearOverview),
+  colorScheme: parseAsStringEnum([...COLOR_SCHEMES]).withDefault(DEFAULT_SETTINGS.colorScheme),
 } as const;
 
 function isChangeRedundant(settings: HelioPlayerSettings, change: Partial<HelioPlayerSettings>) {
@@ -50,10 +59,26 @@ function isChangeRedundant(settings: HelioPlayerSettings, change: Partial<HelioP
 
 export function HelioPlayerSettingsProvider({ children }: React.PropsWithChildren) {
   const [querySettings, setQuerySettings] = useQueryStates(SEARCH_PARAMS, { clearOnDefault: true });
-  const [settings, setSettings] = useState<HelioPlayerSettings>(() => ({
-    ...DEFAULT_SETTINGS,
-    ...querySettings,
-  }));
+  const [settings, setSettings] = useState<HelioPlayerSettings>(() => {
+    const initial = { ...DEFAULT_SETTINGS, ...querySettings };
+    if (typeof window === 'undefined') return initial;
+    if (new URLSearchParams(window.location.search).has('colorScheme')) return initial;
+    const stored = readStoredColorScheme();
+    return stored === undefined ? initial : { ...initial, colorScheme: stored };
+  });
+  const restoredFromStorage = useRef(false);
+
+  // A shared URL wins. A bare visit restores the last colour-scheme choice.
+  useEffect(() => {
+    if (restoredFromStorage.current) return;
+    restoredFromStorage.current = true;
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('colorScheme')) {
+      return;
+    }
+    const stored = readStoredColorScheme();
+    if (stored === undefined) return;
+    setSettings((previous) => ({ ...previous, colorScheme: stored }));
+  }, []);
 
   // Always sync query with settings as history navigation should not change them.
   useEffect(() => {
